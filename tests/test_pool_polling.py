@@ -20,6 +20,12 @@ class Session:
 
 
 @pytest.fixture
+def env(tmp_path):
+    (tmp_path / "env.py").write_text("print('ok')\n")
+    return str(tmp_path)
+
+
+@pytest.fixture
 def transport(monkeypatch):
     Session.calls = []
     Session.replies = []
@@ -28,13 +34,13 @@ def transport(monkeypatch):
     return Session
 
 
-def test_creation_polls_until_ready(transport):
+def test_creation_polls_until_ready(transport, env):
     transport.replies = [
         {"pool_id": "rp-1", "status": "creating"},
         {"pool_id": "rp-1", "status": "creating"},
         {"pool_id": "rp-1", "status": "running", "n": 2, "ready": 2, "spawn_ms": {"p50": 12}},
     ]
-    pool = module.RLPool(environment="cartpole", n=2, url="https://boltzlabs.cloud", api_key="k")
+    pool = module.RLPool(env, n=2, url="https://boltzlabs.cloud", api_key="k")
     assert (pool.pool_id, pool.ready, pool.spawn_ms) == ("rp-1", 2, {"p50": 12})
     assert [(method, path) for method, path, _ in transport.calls] == [
         ("POST", "/api/rl/pools?wait=false"),
@@ -44,26 +50,26 @@ def test_creation_polls_until_ready(transport):
     assert all(timeout <= 60 for _, _, timeout in transport.calls)
 
 
-def test_startup_failure_keeps_error_and_cancels(transport):
+def test_startup_failure_keeps_error_and_cancels(transport, env):
     transport.replies = [{"pool_id": "rp-1", "status": "creating"},
                          {"status": "failed", "error": "env.py failed", "error_status": 400}]
     with pytest.raises(APIError, match="env.py failed") as failure:
-        module.RLPool(environment="cartpole", n=1, url="https://boltzlabs.cloud", api_key="k")
+        module.RLPool(env, n=1, url="https://boltzlabs.cloud", api_key="k")
     assert failure.value.status == 400
     assert transport.calls[-1][:2] == ("DELETE", "/api/rl/pools/rp-1")
 
 
-def test_creation_timeout_cancels(transport, monkeypatch):
+def test_creation_timeout_cancels(transport, env, monkeypatch):
     transport.replies = [{"pool_id": "rp-1", "status": "creating"}]
     ticks = iter([0, 2])
     monkeypatch.setattr(module.time, "monotonic", lambda: next(ticks))
     with pytest.raises(TransportError, match="creation timed out"):
-        module.RLPool(environment="cartpole", n=1, url="https://boltzlabs.cloud", api_key="k", create_timeout=1)
+        module.RLPool(env, n=1, url="https://boltzlabs.cloud", api_key="k", create_timeout=1)
     assert transport.calls[-1][:2] == ("DELETE", "/api/rl/pools/rp-1")
 
 
-def test_internal_worker_creation_remains_synchronous(transport):
+def test_internal_worker_creation_remains_synchronous(transport, env):
     transport.replies = [{"pool_id": "rp-1", "n": 1, "ready": 1}]
-    pool = module.RLPool(environment="cartpole", n=1, direct="http://localhost:9877")
+    pool = module.RLPool(env, n=1, direct="http://localhost:9877")
     assert transport.calls == [("POST", "/worker/rl/pools", 900.0)]
     pool.close()

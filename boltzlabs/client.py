@@ -733,21 +733,13 @@ class Client:
     # -- rl ------------------------------------------------------------------
 
     def pool(self, env_dir=None, n=None, **kw):
-        """An RL pool on this origin with this key — the ordinary ``RLPool``.
-
-        Either your own environment directory, or one the platform ships::
+        """An RL pool on this origin with this key — the ordinary ``RLPool``::
 
             boltzlabs.pool("./my_env", n=64)
-            boltzlabs.pool(environment="cartpole", n=64)
         """
         from .pool import RLPool
 
         return RLPool(env_dir, n, url=self.url, api_key=self._api_key, **kw)
-
-    def rl_environments(self):
-        """The ready-made RL environments a pool can be launched with."""
-        body = self._get("/api/rl/environments")
-        return (body or {}).get("environments") or []
 
     def pools(self):
         return (self._get("/api/rl/pools") or {}).get("pools") or []

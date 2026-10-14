@@ -208,10 +208,10 @@ def test_wrong_token_is_an_auth_error(worker, env_dir):
         make_pool(worker, env_dir, n=1, worker_token="nope")
 
 
-def test_vendored_serve_runs_the_shipped_examples(worker, examples_dir):
-    """The examples import `from boltzlabs.env import serve`, and the sandbox has
+def test_vendored_serve_runs_an_uploaded_env(worker, examples_dir):
+    """The env imports `from boltzlabs.env import serve`, and the sandbox has
     nothing but the uploaded directory — so this passes only if vendoring works."""
-    counting = os.path.join(examples_dir, "counting_env")
+    counting = os.path.join(os.path.dirname(examples_dir), "bench", "counting_env")
     with make_pool(worker, counting, n=4) as pool:
         obs = pool.reset(seed=11)
         assert all(o["t"] == 0 for o in obs)
@@ -220,20 +220,15 @@ def test_vendored_serve_runs_the_shipped_examples(worker, examples_dir):
         assert rewards.tolist() == [3.0] * 4
 
 
-# --- named environments ----------------------------------------------------
-# A pool runs either an environment the platform ships or one you wrote. Both,
-# or neither, is refused before anything is packed or sent: the two readings of
-# "whose code ran" are equally plausible, and the wrong one is a training run
-# against an environment nobody chose.
+# --- arguments ----------------------------------------------------------------
+# A pool runs the environment you wrote; both checks happen before anything is
+# packed or sent.
 
 
-def test_a_pool_needs_exactly_one_source_of_code():
+def test_a_pool_needs_your_environment():
     from boltzlabs import RLPool
 
-    with pytest.raises(ValueError, match="not both and not neither"):
-        RLPool("./some_env", 4, environment="cartpole")
-
-    with pytest.raises(ValueError, match="not both and not neither"):
+    with pytest.raises(ValueError, match="env_dir is required"):
         RLPool(n=4)
 
 
@@ -241,4 +236,4 @@ def test_n_is_required():
     from boltzlabs import RLPool
 
     with pytest.raises(ValueError, match="n is required"):
-        RLPool(environment="cartpole")
+        RLPool("./some_env")

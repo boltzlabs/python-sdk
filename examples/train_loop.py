@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""The loop, end to end. A random policy on a thousand grid worlds.
+"""The loop, end to end. A random agent on a real bug, many copies at once.
+
+Each environment is examples/dotenv_env: python-dotenv with a real upstream bug
+put back. The agent reads, writes and runs the hidden tests; reward is 1 only
+for a real fix.
 
     # against a worker on your laptop (`cd rlworker && make up`)
     python examples/train_loop.py --direct http://127.0.0.1:9877 --token xxx -n 64
@@ -8,13 +12,14 @@
     BOLTZLABS_API_KEY=ak_... python examples/train_loop.py \
         --url https://boltzlabs.cloud -n 1000
 
-There is no learning in here — a random policy is enough to exercise the shape a
+There is no learning in here — a random agent is enough to exercise the shape a
 trainer has, which is what this file is for. What it prints is the part that is
 actually interesting: worker time and round trip side by side, and environments
 per gigabyte.
 """
 
 import argparse
+import os
 import statistics
 import time
 
@@ -31,14 +36,24 @@ def main():
     ap.add_argument("--token", help="worker token, with --direct")
     ap.add_argument("-n", type=int, default=64, help="environments")
     ap.add_argument("--steps", type=int, default=200)
-    ap.add_argument("--env-dir", default=None, help="default: examples/grid_env")
+    ap.add_argument("--env-dir", default=None, help="default: examples/dotenv_env")
     args = ap.parse_args()
 
-    env_dir = args.env_dir
-    if env_dir is None:
-        import os
+    here = os.path.dirname(os.path.abspath(__file__))
+    env_dir = args.env_dir or os.path.join(here, "dotenv_env")
 
-        env_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "grid_env")
+    # The agent's possible moves. The repository copy here holds the upstream
+    # fix, so one write repairs the bug and another leaves it broken.
+    target = "src/dotenv/parser.py"
+    with open(os.path.join(here, "dotenv_env", "repo", target)) as f:
+        fixed = f.read()
+    broken = fixed.replace('stream.read().removeprefix("\\ufeff")', "stream.read()")
+    moves = [
+        {"op": "read", "path": target},
+        {"op": "write", "path": target, "content": fixed},
+        {"op": "write", "path": target, "content": broken},
+        {"op": "test"},
+    ]
 
     t0 = time.perf_counter()
     pool = RLPool(
@@ -69,9 +84,10 @@ def main():
 
         loop_started = time.perf_counter()
         for _ in range(args.steps):
-            # The policy. Replace this line with a network and the rest of the
-            # loop is unchanged — that is the point of the shape.
-            actions = rng.integers(0, 4, size=pool.n).tolist()
+            # The agent. Replace this line with a model that reads the issue and
+            # writes a patch, and the rest of the loop is unchanged — that is the
+            # point of the shape.
+            actions = [moves[i] for i in rng.integers(0, len(moves), size=pool.n)]
 
             obs, rewards, dones, infos = pool.step(actions)
 

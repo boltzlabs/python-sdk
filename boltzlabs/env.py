@@ -93,11 +93,11 @@ def _jsonable(o):
 def _reset_obs(ret):
     """Unwrap what a reset returned.
 
-    Gymnasium's ``reset`` returns ``(obs, info)``; plenty of hand-written
+    A ``reset`` may return ``(obs, info)``; plenty of hand-written
     environments return the observation alone. Both are accepted. The pool's
     reset carries no info field, so an info dict here is dropped — if your
     observation is genuinely a pair whose second element is a dict, return it as
-    a list so it is not mistaken for the Gymnasium shape.
+    a list so it is not mistaken for that shape.
     """
     if isinstance(ret, tuple) and len(ret) == 2 and isinstance(ret[1], dict):
         return ret[0]
@@ -110,7 +110,7 @@ def _step_reply(ret):
     Accepted, in the order they are tried:
 
     * ``dict`` with ``obs``/``reward``/``done``/``info`` — passed through
-    * ``(obs, reward, terminated, truncated, info)`` — the Gymnasium 5-tuple
+    * ``(obs, reward, terminated, truncated, info)`` — the 5-tuple
     * ``(obs, reward, done, info)`` — the classic 4-tuple
     * ``(obs, reward, done)`` / ``(obs, reward)``
 

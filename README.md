@@ -168,11 +168,14 @@ so "it framed something" is not mistaken for "it interoperates".
 
 ```
 examples/sandbox_tour.py  every CLI command, done from Python
+examples/dotenv_env/      an agentic RL environment: fix a real python-dotenv bug
+                          (read / write / test; reward 1 when the hidden tests pass)
+examples/train_loop.py    a random agent stepping many copies of it at once
 ```
 
 ## RL pool startup
 
-`RLPool(environment="cartpole", n=4)` starts creation and polls the saved pool
+`RLPool("./examples/dotenv_env", n=4)` starts creation and polls the saved pool
 until it is ready. Each public HTTP request has a timeout of at most 60 seconds;
 `create_timeout` bounds the complete startup (900 seconds by default). Startup
 errors keep the API's status and message. If polling fails or times out, the SDK

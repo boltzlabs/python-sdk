@@ -181,7 +181,7 @@ def bench_sweep(args, target, results):
     throughput would double the runtime and measure a different box (a warmer
     page cache the second time).
     """
-    env_dir = args.env_dir or os.path.join(EXAMPLES, "counting_env")
+    env_dir = args.env_dir or os.path.join(HERE, "counting_env")
     cold, latency, throughput, memory = [], [], [], []
     wall = None
 
@@ -290,7 +290,7 @@ def bench_latency_via(args, target, results):
     scales but what it adds — and the answer only means anything if the pool is
     on the same box the direct arm used.
     """
-    env_dir = args.env_dir or os.path.join(EXAMPLES, "counting_env")
+    env_dir = args.env_dir or os.path.join(HERE, "counting_env")
     n = min(args.cp_n, args.max_n)
     log(f"\n── control plane, N = {n} " + "─" * 26)
     try:
@@ -519,7 +519,7 @@ def main():
     ap.add_argument("--token", help="worker token")
     ap.add_argument("--url", help="control plane URL — enables the second latency arm")
     ap.add_argument("--api-key")
-    ap.add_argument("--env-dir", help="default: examples/counting_env")
+    ap.add_argument("--env-dir", help="default: bench/counting_env")
     ap.add_argument("--max-n", type=int, default=1024, help="ceiling for the doubling sweep")
     ap.add_argument("--cp-n", type=int, default=64, help="pool size for the control-plane arm")
     ap.add_argument("--steps", type=int, default=100)

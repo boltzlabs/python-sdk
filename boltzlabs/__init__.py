@@ -74,7 +74,6 @@ __all__ = [
     "Language",
     "APIKey",
     "Timing",
-    "BoltzLabsVecEnv",
     "BoltzLabsError",
     "TransportError",
     "APIError",
@@ -144,22 +143,3 @@ def machines():
     return _default_client().machines()
 
 
-def rl_environments():
-    """The ready-made RL environments a pool can be launched with.
-
-    Each is the same JSON-lines protocol in the same sandbox as your own code —
-    the only difference is that it was already on the box::
-
-        RLPool(environment="cartpole", n=64)
-    """
-    return _default_client().rl_environments()
-
-
-def __getattr__(name):
-    # BoltzLabsVecEnv reaches for gymnasium, and importing this package must not
-    # require it.
-    if name == "BoltzLabsVecEnv":
-        from .vec import BoltzLabsVecEnv
-
-        return BoltzLabsVecEnv
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

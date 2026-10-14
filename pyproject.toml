@@ -9,7 +9,7 @@ description = "Thousands of live RL environments behind one batched step call."
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = "BoltzLabs" }]
-keywords = ["reinforcement-learning", "rl", "sandbox", "gymnasium", "vectorized"]
+keywords = ["reinforcement-learning", "rl", "sandbox", "agents"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
@@ -24,9 +24,8 @@ classifiers = [
 dependencies = ["numpy>=1.21"]
 
 [project.optional-dependencies]
-gym = ["gymnasium>=0.29"]
 bench = ["matplotlib>=3.5"]
-dev = ["pytest>=7", "gymnasium>=0.29", "matplotlib>=3.5", "websockets>=12"]
+dev = ["pytest>=7", "matplotlib>=3.5", "websockets>=12"]
 
 [project.urls]
 Homepage = "https://boltzlabs.cloud"

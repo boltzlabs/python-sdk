@@ -127,7 +127,6 @@ class RLPool:
         env_dir=None,
         n=None,
         *,
-        environment=None,
         mode="default",
         url=None,
         api_key=None,
@@ -147,15 +146,9 @@ class RLPool:
         if mode not in ("default", "boltz"):
             raise ValueError("mode must be 'default' or 'boltz'")
         self.mode = mode
-        # A pool runs either an environment the platform ships or one you wrote.
-        # Refused rather than resolved by precedence: the two readings of "whose
-        # code ran" are equally plausible, and the wrong one is a training run
-        # against an environment nobody chose.
-        if bool(env_dir) == bool(environment):
-            raise ValueError(
-                "pass either env_dir=<your environment> or environment=<a name>, "
-                "not both and not neither — see boltzlabs.rl_environments()"
-            )
+        # A pool runs an environment you wrote.
+        if not env_dir:
+            raise ValueError("env_dir is required: the directory holding your environment")
         if n is None:
             raise ValueError("n is required: how many environments to run at once")
 
@@ -181,30 +174,18 @@ class RLPool:
 
         body = {"n": int(n), "mode": mode, "serialize_measurement": bool(serialize_measurement)}
 
-        if environment:
-            # A ready-made environment: nothing to pack, and runtime/entrypoint
-            # belong to the catalogue entry rather than to this call. Sending
-            # them anyway would be a request the platform refuses.
-            self.environment = environment
-            self.runtime = None
-            self.entrypoint = None
-            self.code_bytes = 0
-            self.skipped_symlinks = ()
-            body["environment"] = environment
-        else:
-            self.environment = None
-            self.runtime = runtime
-            self.entrypoint = entrypoint or ("env.js" if runtime == "node" else "env.py")
+        self.runtime = runtime
+        self.entrypoint = entrypoint or ("env.js" if runtime == "node" else "env.py")
 
-            code, skipped_links = _pack.pack_env_dir(
-                env_dir, entrypoint=self.entrypoint, vendor=vendor_sdk
-            )
-            self.code_bytes = len(code)
-            self.skipped_symlinks = skipped_links
+        code, skipped_links = _pack.pack_env_dir(
+            env_dir, entrypoint=self.entrypoint, vendor=vendor_sdk
+        )
+        self.code_bytes = len(code)
+        self.skipped_symlinks = skipped_links
 
-            body["runtime"] = runtime
-            body["entrypoint"] = self.entrypoint
-            body["code_tar_gz"] = base64.b64encode(code).decode("ascii")
+        body["runtime"] = runtime
+        body["entrypoint"] = self.entrypoint
+        body["code_tar_gz"] = base64.b64encode(code).decode("ascii")
         if name:
             body["name"] = name
         if memory_mb:

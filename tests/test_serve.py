@@ -144,7 +144,7 @@ def test_unknown_op_and_bad_line():
         assert env.send({"op": "reset", "seed": 1})["obs"]["t"] == 0
 
 
-def test_gymnasium_five_tuple_keeps_truncation():
+def test_five_tuple_keeps_truncation():
     body = """
 from boltzlabs.env import serve
 def reset(seed): return [0.0, 0.0]
@@ -161,7 +161,7 @@ serve(reset=reset, step=step)
         assert r["info"]["terminated"] is True and r["info"]["truncated"] is False
 
 
-def test_gymnasium_reset_tuple_is_unwrapped():
+def test_reset_tuple_is_unwrapped():
     body = """
 from boltzlabs.env import serve
 def reset(seed): return {"t": 0}, {"info": "ignored"}
