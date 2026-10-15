@@ -237,3 +237,55 @@ def test_n_is_required():
 
     with pytest.raises(ValueError, match="n is required"):
         RLPool("./some_env")
+
+
+# What the caller's model said rides on a step only to BoltzLabs Desktop on
+# this computer, which keeps it in the rollout; the platform is never sent it.
+def test_llm_goes_to_the_desktop_app_only():
+    from boltzlabs.pool import _step_body
+
+    said = ["go left", {"response": '{"answer": 3}', "reasoning": "1+2", "usage": {"prompt_tokens": np.int64(9)}}]
+    local = _step_body(["left", {"answer": 3}], said, 2, local=True)
+    assert local["actions"] == ["left", {"answer": 3}]
+    assert local["llm"][0] == "go left" and local["llm"][1]["usage"]["prompt_tokens"] == 9
+    assert "llm" not in _step_body(["left", 3], said, 2, local=False)
+    assert "llm" not in _step_body(["left", 3], None, 2, local=True)
+    with pytest.raises(ValueError):
+        _step_body(["left", 3], ["only one"], 2, local=True)
+
+
+# model_client points an OpenAI client at BoltzLabs Desktop's model gateway,
+# tagged with the pool and sandbox, when the pool goes through the app.
+def test_model_client_goes_through_the_desktop_app():
+    pool = RLPool.__new__(RLPool)
+    pool.n, pool.pool_id, pool._base, pool._key, pool._local = 4, "rp-1", "http://127.0.0.1:7788", "blz_local_x", True
+    cfg = pool.model_client(sandbox=2, base_url="http://gpu:8000/v1", api_key="k")
+    assert cfg["base_url"] == "http://127.0.0.1:7788/llm/v1" and cfg["api_key"] == "k"
+    assert cfg["default_headers"] == {"X-Boltz-Token": "blz_local_x", "X-Boltz-Upstream": "http://gpu:8000/v1",
+                                      "X-Boltz-Pool": "rp-1", "X-Boltz-Sandbox": "2"}
+    pool._local = False
+    with pytest.warns(UserWarning):
+        direct = pool.model_client(sandbox=0, base_url="http://gpu:8000/v1")
+    assert direct == {"base_url": "http://gpu:8000/v1", "api_key": "none"}
+    with pytest.raises(ValueError):
+        pool.model_client(sandbox=4, base_url="http://gpu:8000/v1")
+
+
+def test_traces_endpoint_is_the_desktop_receiver():
+    pool = RLPool.__new__(RLPool)
+    pool.n, pool.pool_id, pool._base, pool._key, pool._local = 2, "rp-1", "http://127.0.0.1:7788/", "blz_local_x", True
+    assert pool.traces_endpoint() == {"endpoint": "http://127.0.0.1:7788/v1/traces", "headers": {"X-Boltz-Token": "blz_local_x"}}
+    pool._local = False
+    with pytest.raises(BoltzLabsError):
+        pool.traces_endpoint()
+
+
+def test_sandbox_tags_with_boltztracer_rl():
+    rl = pytest.importorskip("boltztracer.rl")
+    pool = RLPool.__new__(RLPool)
+    pool.n, pool.pool_id = 2, "rp-1"
+    with pool.sandbox(1):
+        assert rl.attributes() == {"rl.pool.id": "rp-1", "rl.env.index": 1}
+    assert rl.attributes() == {}
+    with pytest.raises(ValueError):
+        pool.sandbox(2)

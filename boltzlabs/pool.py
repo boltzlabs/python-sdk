@@ -21,7 +21,9 @@ training and make any latency number this platform quotes meaningless.
 
 import base64
 import time
+import warnings
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 import numpy as np
 
@@ -37,6 +39,26 @@ __all__ = ["RLPool", "Timing"]
 # and so the SDK can be developed against `make up` alone.
 _CP_PREFIX = "/api/rl/pools"
 _WORKER_PREFIX = "/worker/rl/pools"
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+def _step_body(actions, llm, n, local):
+    """The body of a step request.
+
+    ``llm`` is what the caller's model said for each environment. It goes only
+    to BoltzLabs Desktop on this computer (a loopback address), which keeps it
+    in the rollout beside the action; the platform has no use for a model's
+    text, so it is not sent there.
+    """
+    body = {"actions": actions}
+    if llm is None:
+        return body
+    llm = list(llm)
+    if len(llm) != n:
+        raise ValueError(f"expected one llm entry per environment ({n}), got {len(llm)}")
+    if local:
+        body["llm"] = _jsonable(llm)
+    return body
 
 
 @dataclass(frozen=True)
@@ -168,8 +190,10 @@ class RLPool:
             url, key = config.resolve(url, api_key)
             headers = {"Authorization": f"Bearer {key}"}
             self._base, self._prefix, self.via = url, _CP_PREFIX, "platform"
+            self._key = key
 
         self._session = Session(self._base, headers=headers, timeout=timeout)
+        self._local = self.via == "platform" and urlparse(self._base).hostname in _LOOPBACK
         self._step_timeout = timeout
 
         body = {"n": int(n), "mode": mode, "serialize_measurement": bool(serialize_measurement)}
@@ -380,8 +404,82 @@ class RLPool:
         child._closed = False
         return child
 
-    def step(self, actions):
+    def sandbox(self, index):
+        """Tag work done for one sandbox: ``with pool.sandbox(i): ...``.
+
+        Every span traced inside — boltztracer's, or the OpenTelemetry SDK's
+        through ``boltztracer.rl.SpanProcessor`` — carries ``rl.pool.id`` and
+        ``rl.env.index``, so BoltzLabs Desktop puts each model call on that
+        sandbox's next step. Needs the ``boltztracer`` package.
+        """
+        if not 0 <= int(index) < self.n:
+            raise ValueError(f"sandbox must be 0–{self.n - 1}, got {index}")
+        try:
+            from boltztracer import rl
+        except ImportError as exc:
+            raise ImportError(
+                "pool.sandbox() needs boltztracer: pip install git+https://github.com/boltzlabs/python-tracer"
+            ) from exc
+        return rl.sandbox(self.pool_id, int(index))
+
+    def traces_endpoint(self):
+        """Where an OpenTelemetry exporter sends spans so the app keeps them:
+
+            OTLPSpanExporter(**pool.traces_endpoint())
+
+        BoltzLabs Desktop's OTLP/HTTP receiver, with its local token. Only
+        through the app: the platform takes no traces.
+        """
+        if not self._local:
+            raise BoltzLabsError("traces go to BoltzLabs Desktop; this pool talks to the platform directly")
+        return {"endpoint": self._base.rstrip("/") + "/v1/traces", "headers": {"X-Boltz-Token": self._key}}
+
+    def model_client(self, sandbox, base_url, api_key=None):
+        """Settings for an OpenAI-style client whose calls are kept in the rollout.
+
+        ``sandbox`` is the environment the calls are for; ``base_url`` and
+        ``api_key`` are your model server's (vLLM, OpenAI, OpenRouter, Ollama…)::
+
+            from openai import OpenAI
+            client = OpenAI(**pool.model_client(sandbox=i, base_url="http://127.0.0.1:8000/v1"))
+
+        Through BoltzLabs Desktop, every chat call made with that client goes
+        via the app to your server unchanged and is kept with the sandbox's
+        next step — the prompt, the reply, its reasoning and tool calls — so
+        the rollout shows what the model did. The text stays on this computer.
+        Talking to the platform directly there is no app to keep it, so this
+        returns your server as it is and warns that the calls are not kept.
+        """
+        if not 0 <= int(sandbox) < self.n:
+            raise ValueError(f"sandbox must be 0–{self.n - 1}, got {sandbox}")
+        if not self._local:
+            warnings.warn(
+                "model calls are kept in rollouts only through BoltzLabs Desktop; "
+                "this pool talks to the platform directly, so they will not be",
+                stacklevel=2,
+            )
+            return {"base_url": base_url, "api_key": api_key or "none"}
+        return {
+            "base_url": self._base.rstrip("/") + "/llm/v1",
+            "api_key": api_key or "none",
+            "default_headers": {
+                "X-Boltz-Token": self._key,
+                "X-Boltz-Upstream": base_url,
+                "X-Boltz-Pool": self.pool_id,
+                "X-Boltz-Sandbox": str(int(sandbox)),
+            },
+        }
+
+    def step(self, actions, llm=None):
         """One action per environment, one request, N results.
+
+        ``llm`` is optional: one entry per environment saying what your model
+        answered when it chose that action — its reply as text, or a dict with
+        ``response`` (or ``content``), ``reasoning``, ``model``, ``prompt`` or
+        ``messages``, and token counts (``usage`` as OpenAI returns it works).
+        Use ``None`` for an environment whose action no model chose. Through
+        BoltzLabs Desktop it is kept in the rollout, so each step's trace shows
+        the model's turn; it never reaches the platform.
 
         Returns ``(obs, rewards, dones, infos)``:
 
@@ -411,7 +509,7 @@ class RLPool:
         res, _ = self._session.call(
             "POST",
             f"{self._prefix}/{self.pool_id}/step",
-            {"actions": actions},
+            _step_body(actions, llm, self.n, self._local),
             timeout=self._step_timeout,
         )
         obs = res["obs"]
