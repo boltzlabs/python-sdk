@@ -5,11 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "boltzlabs"
 version = "0.1.0"
-description = "Thousands of live RL environments behind one batched step call."
+description = "Sandboxes and code execution, from Python."
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = "BoltzLabs" }]
-keywords = ["reinforcement-learning", "rl", "sandbox", "agents"]
+keywords = ["sandbox", "agents", "code-execution"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
@@ -17,15 +17,13 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
-# numpy only. The transport is http.client from the standard library, because a
-# training loop's step is the one call that happens thousands of times and this
-# way the connection reuse, the timeouts and the retry rule are all visible in
+# No dependencies. The transport is http.client from the standard library, so
+# the connection reuse, the timeouts and the retry rule are all visible in
 # _http.py rather than inherited from a dependency's defaults.
-dependencies = ["numpy>=1.21"]
+dependencies = []
 
 [project.optional-dependencies]
-bench = ["matplotlib>=3.5"]
-dev = ["pytest>=7", "matplotlib>=3.5", "websockets>=12"]
+dev = ["pytest>=7", "websockets>=12"]
 
 [project.urls]
 Homepage = "https://boltzlabs.cloud"
@@ -34,7 +32,7 @@ Homepage = "https://boltzlabs.cloud"
 packages = ["boltzlabs"]
 
 [tool.hatch.build.targets.sdist]
-include = ["boltzlabs", "examples", "tests", "bench", "README.md"]
+include = ["boltzlabs", "examples", "tests", "README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

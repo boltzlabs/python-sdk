@@ -110,8 +110,8 @@ class Session:
                         ) from exc
                 else:
                     # Per-request deadline on a connection that outlives it:
-                    # creating a pool is minutes and a step is milliseconds, and
-                    # neither should have to pay for a new socket to say so.
+                    # creating a sandbox is minutes and an exec is milliseconds,
+                    # and neither should have to pay for a new socket to say so.
                     try:
                         self._conn.sock.settimeout(timeout)
                     except (AttributeError, OSError):

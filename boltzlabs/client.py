@@ -732,18 +732,6 @@ class Client:
 
     # -- rl ------------------------------------------------------------------
 
-    def pool(self, env_dir=None, n=None, **kw):
-        """An RL pool on this origin with this key — the ordinary ``RLPool``::
-
-            boltzlabs.pool("./my_env", n=64)
-        """
-        from .pool import RLPool
-
-        return RLPool(env_dir, n, url=self.url, api_key=self._api_key, **kw)
-
-    def pools(self):
-        return (self._get("/api/rl/pools") or {}).get("pools") or []
-
     # -- transport -----------------------------------------------------------
 
     def _get(self, path, timeout=None):

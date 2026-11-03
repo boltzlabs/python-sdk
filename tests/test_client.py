@@ -140,8 +140,6 @@ class FakePlatform(BaseHTTPRequestHandler):
             return self._send(201, {"id": 8, "name": body["name"], "key": "ak_secret"})
         if p == "/api/keys/8" and m == "DELETE":
             return self._send(204)
-        if p == "/api/rl/pools" and m == "GET":
-            return self._send(200, {"pools": [{"pool_id": "rp-1", "n": 4}]})
 
         return self._send(404, {"error": "sandbox not found"})
 
@@ -288,10 +286,6 @@ def test_api_keys(av):
     made = av.create_key("ci")
     assert made.key == "ak_secret" and made.id == "8"
     assert av.revoke_key("8") is True
-
-
-def test_pools_listing(av):
-    assert av.pools()[0]["pool_id"] == "rp-1"
 
 
 def test_unknown_sandbox_is_not_found(av):

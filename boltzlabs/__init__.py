@@ -1,4 +1,4 @@
-"""boltzlabs — sandboxes and RL environments, from Python.
+"""boltzlabs — sandboxes and code execution, from Python.
 
     from boltzlabs import Sandbox
 
@@ -8,12 +8,6 @@
     sb.terminal()                             # interactive shell
 
     sb.delete()                               # stops the meter
-
-    from boltzlabs import RLPool
-
-    with RLPool("./my_env", 1000) as pool:
-        obs = pool.reset()
-        obs, rewards, dones, infos = pool.step(actions)   # one request, 1000 envs
 
 The key comes from ``BOLTZLABS_API_KEY`` in the environment or in a ``.env``.
 Nothing else is required.
@@ -36,7 +30,6 @@ from .client import (
     _default_client,
     use,
 )
-from .env import serve
 from .errors import (
     APIError,
     AuthError,
@@ -44,19 +37,15 @@ from .errors import (
     CapacityError,
     NotFoundError,
     PayloadTooLargeError,
-    PoolGoneError,
     QuotaError,
     SupersededError,
     TransportError,
 )
-from .pool import RLPool, Timing
 
 __version__ = "0.1.0"
 
 __all__ = [
     "Sandbox",
-    "RLPool",
-    "serve",
     "Client",
     "use",
     "me",
@@ -73,7 +62,6 @@ __all__ = [
     "Machine",
     "Language",
     "APIKey",
-    "Timing",
     "BoltzLabsError",
     "TransportError",
     "APIError",
@@ -82,7 +70,6 @@ __all__ = [
     "QuotaError",
     "SupersededError",
     "CapacityError",
-    "PoolGoneError",
     "PayloadTooLargeError",
     "__version__",
 ]

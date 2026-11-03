@@ -1,11 +1,10 @@
 """Exceptions, separated by what the caller can do about them.
 
-The distinction that matters to a training script is retry-or-not. A pool that
-failed to create because ``env.py`` raises on import will fail again in a second;
-one that failed because no RL worker is attached to the fleet may not. The
-control plane already draws that line in its status codes (see
-``statusForRLError`` in backend/internal/handler/rl.go) and this mirrors it, so a
-caller can write ``except CapacityError: sleep and retry`` and mean it.
+The distinction that matters to a caller is retry-or-not. A request the server
+refused will be refused again in a second; one that failed because no machine
+was free may not. The control plane draws that line in its status codes and this
+mirrors it, so a caller can write ``except CapacityError: sleep and retry`` and
+mean it.
 """
 
 __all__ = [
@@ -16,7 +15,6 @@ __all__ = [
     "NotFoundError",
     "QuotaError",
     "CapacityError",
-    "PoolGoneError",
     "PayloadTooLargeError",
     "SupersededError",
 ]
@@ -45,9 +43,9 @@ class AuthError(APIError):
 
 
 class NotFoundError(APIError):
-    """404 — no such pool, or not yours. The control plane does not distinguish
-    the two on purpose: telling a caller that someone else's pool id exists is
-    itself a leak."""
+    """404 — no such resource, or not yours. The control plane does not
+    distinguish the two on purpose: telling a caller that someone else's id
+    exists is itself a leak."""
 
 
 class QuotaError(APIError):
@@ -58,13 +56,8 @@ class CapacityError(APIError):
     """503 — no worker could take this. Retryable, unlike everything else."""
 
 
-class PoolGoneError(APIError):
-    """410 — the worker holding this pool left the fleet. The environments are
-    gone with it; a new pool has to be created."""
-
-
 class PayloadTooLargeError(APIError):
-    """413 — the uploaded environment directory is over the limit."""
+    """413 — the upload is over the limit."""
 
 
 class SupersededError(APIError):
@@ -82,7 +75,6 @@ def from_status(status, message, body=None):
         403: AuthError,
         404: NotFoundError,
         409: QuotaError,
-        410: PoolGoneError,
         413: PayloadTooLargeError,
         502: CapacityError,
         503: CapacityError,

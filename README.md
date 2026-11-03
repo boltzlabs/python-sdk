@@ -168,26 +168,7 @@ so "it framed something" is not mistaken for "it interoperates".
 
 ```
 examples/sandbox_tour.py  every CLI command, done from Python
-examples/dotenv_env/      an agentic RL environment: fix a real python-dotenv bug
-                          (read / write / test; reward 1 when the hidden tests pass)
-examples/train_loop.py    a random agent stepping many copies of it at once
 ```
-
-## RL pool startup
-
-`RLPool("./examples/dotenv_env", n=4)` starts creation and polls the saved pool
-until it is ready. Each public HTTP request has a timeout of at most 60 seconds;
-`create_timeout` bounds the complete startup (900 seconds by default). Startup
-errors keep the API's status and message. If polling fails or times out, the SDK
-attempts cancellation. If cleanup cannot reach the server, find and delete the
-pool in your dashboard after reconnecting.
-
-HTTP clients use `POST /api/rl/pools?wait=false` (202), then poll the returned
-`Location` with the same API key once per second. Status is `creating`, `running`
-or `failed`; failures include `error` and `error_status`. `DELETE` cancels pending
-startup. Pending pools reserve quota and expire after 15 minutes, including
-when a control-plane restart interrupts startup. The original synchronous POST
-remains available for older clients; internal worker calls are unchanged.
 
 ## Development
 
@@ -196,6 +177,4 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests build `worker/rl/cmd/rlworker` and run it against the sandy stub, so they cover
-the real HTTP, routing, fan-out and straggler paths on macOS without Docker. The
-sandbox half — namespaces, mounts, PSS — is `worker/rl/test/smoke.py` on Linux.
+The tests run against local fake servers, so they need no account and no network.
