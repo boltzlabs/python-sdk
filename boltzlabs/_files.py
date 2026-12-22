@@ -11,6 +11,8 @@ import os
 import tarfile
 from urllib.parse import quote
 
+from .errors import TransportError
+
 
 def push(client, sandbox_id, local, remote="/workspace", timeout=300.0):
     """Upload a file or directory into ``remote`` inside the sandbox."""
@@ -56,10 +58,27 @@ def _extract(fileobj, dest):
     directory the caller pointed at. Links are refused for the same reason: a
     symlink out of the tree followed by a write through it is the same escape in
     two steps.
+
+    An archive that was cut off is an error before anything is written.
+    ``tarfile`` calls it the end when the cut falls between two files, and the
+    files after it would be missing without a word. A finished tar ends in two
+    blocks of zeros.
     """
     dest = os.path.abspath(dest)
-    with tarfile.open(fileobj=fileobj, mode="r:*") as tf:
-        for member in tf:
+    cut_off = TransportError("the download was cut off, so nothing was written; try again")
+    try:
+        tf = tarfile.open(fileobj=fileobj, mode="r:*")
+    except tarfile.ReadError as exc:
+        raise cut_off from exc
+    with tf:
+        try:
+            members = tf.getmembers()
+        except tarfile.ReadError as exc:
+            raise cut_off from exc
+        tf.fileobj.seek(tf.offset)
+        if tf.fileobj.read(2 * tarfile.BLOCKSIZE) != bytes(2 * tarfile.BLOCKSIZE):
+            raise cut_off
+        for member in members:
             target = os.path.abspath(os.path.join(dest, member.name))
             if target != dest and not target.startswith(dest + os.sep):
                 raise ValueError(f"refusing archive entry outside {dest}: {member.name!r}")

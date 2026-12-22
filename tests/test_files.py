@@ -8,6 +8,7 @@ import tarfile
 import pytest
 
 from boltzlabs._files import _extract
+from boltzlabs.errors import TransportError
 
 
 def _tar(name, body=b"pwned"):
@@ -62,3 +63,27 @@ def test_skips_links_rather_than_following_them(tmp_path):
 
     _extract(buf, str(tmp_path))
     assert not os.path.lexists(tmp_path / "escape")
+
+
+@pytest.mark.parametrize("fmt", [tarfile.GNU_FORMAT, tarfile.PAX_FORMAT])
+def test_a_download_that_was_cut_off_writes_nothing(tmp_path, fmt):
+    files = {"app/a.txt": b"hello", "app/" + "long" * 40 + ".txt": b"long name", "app/zeros.bin": bytes(2048)}
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=fmt) as tf:
+        for name, body in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(body)
+            tf.addfile(info, io.BytesIO(body))
+        end = tf.offset
+    whole = buf.getvalue()
+
+    dest = tmp_path / "dest"
+    # What follows the two blocks that end it is only filling.
+    for cut in range(0, end + 1024, 64):
+        with pytest.raises(TransportError, match="cut off"):
+            _extract(io.BytesIO(whole[:cut]), str(dest))
+    assert not dest.exists()
+
+    _extract(io.BytesIO(whole), str(dest))
+    for name, body in files.items():
+        assert (dest / name).read_bytes() == body

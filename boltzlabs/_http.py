@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from .errors import TransportError, from_status
 
-USER_AGENT = "boltzlabs-python/0.1.0"
+USER_AGENT = "boltzlabs-python/0.1.1"
 
 
 class Session:
