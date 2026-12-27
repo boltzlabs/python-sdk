@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from .errors import TransportError, from_status
 
-USER_AGENT = "boltzlabs-python/0.1.1"
+USER_AGENT = "boltzlabs-python/0.1.2"
 
 
 class Session:
@@ -82,7 +82,7 @@ class Session:
 
     # -- requests -----------------------------------------------------------
 
-    def request(self, method, path, body=None, timeout=None):
+    def request(self, method, path, body=None, timeout=None, *, idempotency_key=None):
         """Send one JSON request, return ``(status, decoded_body, elapsed_ms)``.
 
         ``elapsed_ms`` is the socket round trip alone; the caller adds its own
@@ -90,6 +90,8 @@ class Session:
         """
         timeout = self.timeout if timeout is None else timeout
         payload, headers = self._encode(body)
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
 
         with self._lock:
             # One retry, and only for a connection that was already open. A
@@ -204,9 +206,11 @@ class Session:
                     raise from_status(resp.status, _message(decoded, resp.status), decoded)
                 return raw
 
-    def call(self, method, path, body=None, timeout=None):
+    def call(self, method, path, body=None, timeout=None, *, idempotency_key=None):
         """``request`` plus the error mapping. Returns ``(body, elapsed_ms)``."""
-        status, decoded, elapsed_ms = self.request(method, path, body, timeout)
+        status, decoded, elapsed_ms = self.request(
+            method, path, body, timeout, idempotency_key=idempotency_key
+        )
         if status >= 400:
             raise from_status(status, _message(decoded, status), decoded)
         return decoded, elapsed_ms

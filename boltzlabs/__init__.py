@@ -42,7 +42,9 @@ from .errors import (
     TransportError,
 )
 
-__version__ = "0.1.1"
+from .rl import RunEnvironment, RunFinished, Turn
+
+__version__ = "0.1.2"
 
 __all__ = [
     "Sandbox",
@@ -59,6 +61,9 @@ __all__ = [
     "ExecResult",
     "Submission",
     "Environment",
+    "RunEnvironment",
+    "RunFinished",
+    "Turn",
     "Machine",
     "Language",
     "APIKey",

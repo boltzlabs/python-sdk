@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "boltzlabs"
-version = "0.1.1"
-description = "Sandboxes and code execution, from Python."
+version = "0.1.2"
+description = "Sandboxes, code execution and agent environments, from Python."
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = "BoltzLabs" }]
@@ -29,10 +29,10 @@ dev = ["pytest>=7", "websockets>=12"]
 Homepage = "https://boltzlabs.cloud"
 
 [tool.hatch.build.targets.wheel]
-packages = ["boltzlabs"]
+packages = ["boltzlabs", "boltzlabs_vf"]
 
 [tool.hatch.build.targets.sdist]
-include = ["boltzlabs", "examples", "tests", "README.md"]
+include = ["boltzlabs", "boltzlabs_vf", "examples", "tests", "README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

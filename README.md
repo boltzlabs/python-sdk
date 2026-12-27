@@ -40,6 +40,43 @@ is a working one-off; passing `api_key=` wins over both.
 The origin defaults to `https://boltzlabs.cloud`. Set `BOLTZLABS_API_URL` to
 point elsewhere, or call `boltzlabs.use(api_key=..., url=...)` once at startup.
 
+## RL environments
+
+Choose **Your own trainer** in New Run. Use its run ID to claim one attempt
+at a time. The model runs on your machine or with your inference provider.
+The sandbox runs on BoltzLabs and is billed while active.
+
+```python
+from boltzlabs import RunEnvironment
+
+def play(run_id, policy):
+    with RunEnvironment(run_id) as env:
+        turn = env.reset()
+        while not turn.done:
+            action = policy(env.history, turn.tools)
+            turn = env.step(action)
+        return turn.state, turn.total_reward
+```
+
+Return an assistant chat message or a tool call such as
+`{"name": "submit", "arguments": {}}`. Use the names from `turn.tools`.
+`reset()` takes the next scheduled task. `RunFinished` means the run has no
+more tasks to give. Closing a lane cancels its unfinished attempt.
+`stop()` stops the entire run. To start a new billable run from Python,
+use `RunEnvironment.start(dataset, task_ids, budget_usd=...)`.
+
+Install the framework you use in your own Python environment. The SDK loads
+these integrations only when imported.
+
+| Integration | How to connect |
+| --- | --- |
+| Gymnasium | Instantiate `boltzlabs.integrations.gymnasium.BoltzGym(run_id)` for text observations and actions. |
+| OpenEnv | Instantiate `boltzlabs.integrations.openenv.BoltzOpenEnv(run_id)` and pass `ChatAction(message=action)` to `step`. |
+| TRL | In `boltzlabs.integrations.trl`, use `environment_factory(run_id)` as the GRPO environment factory and `reward` as a reward function. Allocate as many concurrent attempts as the batch needs. |
+| Verifiers v1 | From `boltzlabs_vf`, create `QueueConfig(id="boltzlabs_vf", run_id=run_id, episodes=1)` and pass the queue to `BoltzEnv(BoltzConfig(taskset=queue))`. |
+| veRL | Point the agent loop configuration at `boltzlabs.integrations.verl.BoltzAgentLoop`. Set `BOLTZLABS_RUN_ID` and your BoltzLabs API key on the workers. |
+| Harbor | Create `boltzlabs.integrations.harbor.HarborDataset(name)`. Call `tasks()`, `inspect(task_id)`, then `start(task_ids)` for compatible tasks. The BoltzLabs importer uses a sandbox and does not build arbitrary Docker images. |
+
 ## Sandboxes
 
 `Sandbox.create()` creates one. Every argument is a keyword with a default, so you name
