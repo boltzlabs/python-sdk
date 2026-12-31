@@ -13,7 +13,7 @@ The key comes from ``BOLTZLABS_API_KEY`` in the environment or in a ``.env``.
 Nothing else is required.
 
 Everything else is a detail you can look up when you need it: ``boltzlabs.me()``,
-``boltzlabs.sandboxes()``, ``boltzlabs.sandbox(id)``, ``boltzlabs.environments()``,
+``boltzlabs.sandboxes()``, ``boltzlabs.sandbox(id)``, ``boltzlabs.images()``,
 ``boltzlabs.machines()``, ``boltzlabs.use()`` to point at another key or origin, and
 ``Client`` when you want to hold two.
 """
@@ -22,6 +22,7 @@ from .client import (
     APIKey,
     Client,
     Environment,
+    Image,
     ExecResult,
     Submission,
     Language,
@@ -44,7 +45,7 @@ from .errors import (
 
 from .rl import RunEnvironment, RunFinished, Turn
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "Sandbox",
@@ -55,11 +56,13 @@ __all__ = [
     "execute_batch",
     "sandbox",
     "sandboxes",
+    "images",
     "environments",
     "machines",
     "languages",
     "ExecResult",
     "Submission",
+    "Image",
     "Environment",
     "RunEnvironment",
     "RunFinished",
@@ -90,12 +93,12 @@ def me():
 
 
 def sandboxes():
-    """Your sandboxes. `boltz ls`."""
+    """Your sandboxes. `boltz sandbox ls`."""
     return _default_client().sandboxes()
 
 
 def execute(code=None, **kw):
-    """Run one piece of code on the exec plane. `boltz run`.
+    """Run one piece of code on the exec plane. `boltz exec`.
 
         boltzlabs.execute("print(sum(range(101)))", language="python")
         boltzlabs.execute(file="sol.py", language=100, stdin="21", expected_output="42")
@@ -112,12 +115,12 @@ def execute_batch(submissions, **kw):
 
 
 def languages():
-    """The language codes execution accepts. `boltz languages`."""
+    """The language codes execution accepts. `boltz exec languages`."""
     return _default_client().languages()
 
 
 def sandbox(id):
-    """One sandbox by id. `boltz status <id>`.
+    """One sandbox by id. `boltz sandbox status <id>`.
 
     The counterpart to constructing one: ``Sandbox(...)`` creates, this reaches
     something the platform already assigned an id to.
@@ -125,13 +128,18 @@ def sandbox(id):
     return _default_client().sandbox(id)
 
 
+def images():
+    """What a sandbox can start with. `boltz sandbox images`."""
+    return _default_client().images()
+
+
 def environments():
-    """What a sandbox can ship with. `boltz environments`."""
-    return _default_client().environments()
+    """The first name of :func:`images`."""
+    return images()
 
 
 def machines():
-    """Machines and prices. `boltz machines`."""
+    """Machines and prices. `boltz sandbox machines`."""
     return _default_client().machines()
 
 

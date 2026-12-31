@@ -18,7 +18,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", help="override the origin (default: production)")
     ap.add_argument("--api-key", help="override the key (default: env or .env)")
-    ap.add_argument("--environment", default="python", help="runtime or coding-agent image")
+    ap.add_argument("--image", default="python", help="runtime or coding-agent image")
     ap.add_argument("--machine", default="small", help="small, medium, large")
     args = ap.parse_args()
 
@@ -27,21 +27,21 @@ def main():
 
     print(f"logged in as {boltzlabs.me().get('email')}")
 
-    print("\nenvironments ", ", ".join(str(e) for e in boltzlabs.environments()))
+    print("\nimages ", ", ".join(str(i) for i in boltzlabs.images()))
     print("machines     ", ", ".join(f"{m.name} (${m.rate_usd_per_hour:.2f}/hr)" for m in boltzlabs.machines()))
 
     print("\nyour sandboxes")
     for sb in boltzlabs.sandboxes():
-        print(f"  {sb.id}  {sb.status:<9} {sb.environment:<8} {sb.runtime_label:>6}  ${sb.cost_usd:.2f}")
+        print(f"  {sb.id}  {sb.status:<9} {sb.image:<8} {sb.runtime_label:>6}  ${sb.cost_usd:.2f}")
 
-    print(f"\ncreating a {args.environment} sandbox…")
-    with Sandbox(environment=args.environment, machine=args.machine, name="sdk-tour") as sb:
+    print(f"\ncreating a {args.image} sandbox…")
+    with Sandbox(image=args.image, machine=args.machine, name="sdk-tour") as sb:
         print(f"  {sb.id} — ${sb.rate_usd_per_hour:.2f}/hr")
 
         print("\nexec")
         print("  " + str(sb.exec("uname -a && python3 -V")).strip().replace("\n", "\n  "))
 
-        print("\nterminal (a real PTY, like `boltz connect`)")
+        print("\nterminal (a real PTY, like `boltz sandbox connect`)")
         print("  " + sb.terminal("tty; echo from-a-real-tty").strip().replace("\n", "\n  ")[:400])
 
         print(f"\nport 8080 is at {sb.url(8080)}")

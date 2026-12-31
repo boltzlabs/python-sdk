@@ -178,10 +178,10 @@ def test_me(av):
     assert av.me()["email"] == "a@b.c"
 
 
-def test_environments_and_machines(av):
-    environments = av.environments()
-    assert [e.name for e in environments] == ["base", "python"]
-    assert [e.default for e in environments] == [False, True]
+def test_images_and_machines(av):
+    images = av.images()
+    assert [i.name for i in images] == ["base", "python"]
+    assert [i.default for i in images] == [False, True]
 
     machines = av.machines()
     assert machines[0].name == "small" and machines[0].memory_mb == 1024
@@ -191,7 +191,7 @@ def test_environments_and_machines(av):
 def test_list_and_get(av):
     boxes = av.sandboxes()
     assert len(boxes) == 1 and boxes[0].id == "sb-123"
-    assert boxes[0].environment == "python" and boxes[0].memory_mb == 1024
+    assert boxes[0].image == "python" and boxes[0].memory_mb == 1024
 
     one = av.sandbox("sb-123")
     assert one.id == "sb-123" and one.status == "running"
@@ -200,13 +200,13 @@ def test_list_and_get(av):
 def test_create_is_all_keywords_with_documented_defaults(av):
     """Every argument is named at the call site, and the two that have defaults
     send them explicitly so the request says what it asked for."""
-    sb = av.create_sandbox(environment="python", name="mybox")
-    assert sb.id == "sb-123" and sb.name == "mybox" and sb.environment == "python"
+    sb = av.create_sandbox(image="python", name="mybox")
+    assert sb.id == "sb-123" and sb.name == "mybox" and sb.image == "python"
     method, path, body = FakePlatform.calls[-1]
     assert (method, path) == ("POST", "/api/sandboxes")
     assert body == {"machine": "small", "environment": "python", "name": "mybox"}
 
-    av.create_sandbox(environment="python", machine="medium")
+    av.create_sandbox(image="python", machine="medium")
     assert FakePlatform.calls[-1][2]["machine"] == "medium"
 
     # The optional ones stay off the wire until asked for, so an unset argument
@@ -254,7 +254,7 @@ def test_delete_and_context_manager(av):
     assert FakePlatform.calls[-1][:2] == ("DELETE", "/api/sandboxes/sb-123")
 
     # A context manager owns the whole retained workspace, so it must destroy it.
-    with av.create_sandbox(environment="python"):
+    with av.create_sandbox(image="python"):
         pass
     assert FakePlatform.calls[-1][:2] == ("DELETE", "/api/sandboxes/sb-123")
 
@@ -307,6 +307,18 @@ def test_key_and_url_come_from_the_environment(platform, monkeypatch, tmp_path):
         assert av.me()["email"] == "a@b.c"
 
 
+def test_the_first_name_of_an_image_still_works(av):
+    """`environment` was the word before `image`; programs written with it go on."""
+    for make in (av.create_sandbox, lambda **kw: Sandbox(client=av, **kw)):
+        sb = make(environment="python")
+        assert FakePlatform.calls[-1][2] == {"machine": "small", "environment": "python"}
+        assert sb.environment == sb.image == "python"
+    av.create_sandbox()
+    assert FakePlatform.calls[-1][2]["environment"] == "base"
+    assert [e.name for e in av.environments()] == [i.name for i in av.images()]
+    assert boltzlabs.Environment is boltzlabs.Image
+
+
 def test_module_level_calls_need_no_client(platform, monkeypatch, tmp_path):
     """`boltzlabs.sandboxes()` with nothing built first — the shortest thing that
     should work."""
@@ -314,7 +326,7 @@ def test_module_level_calls_need_no_client(platform, monkeypatch, tmp_path):
     boltzlabs.use(api_key="testkey", url=platform)
     assert boltzlabs.me()["email"] == "a@b.c"
     assert [s.id for s in boltzlabs.sandboxes()] == ["sb-123"]
-    assert [str(e) for e in boltzlabs.environments()] == ["base", "python"]
+    assert [str(i) for i in boltzlabs.images()] == ["base", "python"]
     assert [str(m) for m in boltzlabs.machines()] == ["small"]
     assert boltzlabs.sandbox("sb-123").id == "sb-123"
 

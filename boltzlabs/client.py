@@ -19,7 +19,7 @@ only what you are changing:
 
     Sandbox(
         machine="small",       # small | medium | large
-        environment="base",    # runtimes and prebuilt coding agents
+        image="base",          # runtimes and prebuilt coding agents
         name=None,             # defaults to the id the platform assigns
         internet=False,
         idle_timeout=None,     # seconds; None leaves the platform default
@@ -30,14 +30,16 @@ Everything the `boltz` CLI does is here:
 
 | `boltz …`             | Python                         |
 | ---------------------- | ------------------------------ |
-| `create`               | `Sandbox()`                    |
-| `exec <id\|name> <cmd>` | `sb.exec("cmd")`              |
-| `connect <id\|name>`    | `sb.terminal()`               |
-| `rm <id\|name>`         | `sb.delete()`                 |
-| `ls`                   | `boltzlabs.sandboxes()`           |
-| `status <id\|name>`     | `boltzlabs.sandbox("scratch")`   |
-| `environments`         | `boltzlabs.environments()`        |
-| `machines`             | `boltzlabs.machines()`            |
+| `sandbox create`       | `Sandbox()`                    |
+| `sandbox exec <id\|name> <cmd>` | `sb.exec("cmd")`     |
+| `sandbox connect <id\|name>` | `sb.terminal()`          |
+| `sandbox rm <id\|name>` | `sb.delete()`                 |
+| `sandbox ls`           | `boltzlabs.sandboxes()`           |
+| `sandbox status <id\|name>` | `boltzlabs.sandbox("scratch")` |
+| `sandbox images`       | `boltzlabs.images()`              |
+| `sandbox machines`     | `boltzlabs.machines()`            |
+| `exec`                 | `boltzlabs.execute()`             |
+| `exec languages`       | `boltzlabs.languages()`           |
 | `auth status`          | `boltzlabs.me()`                  |
 | `version`              | `boltzlabs.__version__`           |
 
@@ -56,23 +58,21 @@ from . import config
 from ._http import Session
 from .errors import BoltzLabsError, NotFoundError
 
-__all__ = ["Client", "Sandbox", "ExecResult", "Environment", "Machine", "Language", "APIKey"]
+__all__ = ["Client", "Sandbox", "ExecResult", "Image", "Environment", "Machine", "Language", "APIKey"]
 
 # The platform applies these itself when a create names neither; they are stated
 # here so the signature documents them rather than hiding them behind None.
 DEFAULT_MACHINE = "small"
-DEFAULT_ENVIRONMENT = "base"
+DEFAULT_IMAGE = "base"
 
-# The environments the platform ships. Passing an unknown one is a 400 that
-# names these.
-ENVIRONMENTS = (
+# The images the platform ships. Passing an unknown one is a 400 that names
+# these.
+IMAGES = (
     "base",
     "python",
     "node",
+    "agent",
     "opencode",
-    "claude-code",
-    "codex",
-    "deepagents",
 )
 
 # The machines it offers, cheapest first.
@@ -156,8 +156,8 @@ class ExecResult:
         )
 
 
-class Environment:
-    """The runtime and coding-agent images available to new sandboxes."""
+class Image:
+    """What a new sandbox can start with: a runtime or a coding agent."""
 
     __slots__ = ("name", "default")
 
@@ -168,7 +168,11 @@ class Environment:
         return self.name
 
     def __repr__(self):
-        return f"<Environment {self.name}{' default' if self.default else ''}>"
+        return f"<Image {self.name}{' default' if self.default else ''}>"
+
+
+# Its first name. "Environment" now means those of RL and evals.
+Environment = Image
 
 
 class Machine:
@@ -298,7 +302,7 @@ class APIKey:
 class Sandbox:
     """A Linux workspace with an explicit create/exec/delete lifecycle.
 
-        sandbox = Sandbox.create(environment="python")
+        sandbox = Sandbox.create(image="python")
         result = sandbox.exec("python -c 'print(1 + 1)'")
         print(result)
         sandbox.delete()
@@ -313,17 +317,19 @@ class Sandbox:
         cls,
         *,
         machine=DEFAULT_MACHINE,
-        environment=DEFAULT_ENVIRONMENT,
+        image=DEFAULT_IMAGE,
         name=None,
         internet=None,
         idle_timeout=None,
         max_lifetime=None,
         client=None,
         timeout=300.0,
+        environment=None,
     ):
         """Create a workspace. Call delete() when you no longer need it."""
         return cls(
             machine=machine,
+            image=image,
             environment=environment,
             name=name,
             internet=internet,
@@ -337,16 +343,18 @@ class Sandbox:
         self,
         *,
         machine=DEFAULT_MACHINE,
-        environment=DEFAULT_ENVIRONMENT,
+        image=DEFAULT_IMAGE,
         name=None,
         internet=None,
         idle_timeout=None,
         max_lifetime=None,
         client=None,
         timeout=300.0,
+        environment=None,
     ):
         self._client = client or _default_client()
-        body = {"machine": machine, "environment": environment}
+        # `environment` is the first name of `image`, and still that of the API.
+        body = {"machine": machine, "environment": environment or image or DEFAULT_IMAGE}
         if name:
             body["name"] = name
         if internet is not None:
@@ -362,7 +370,7 @@ class Sandbox:
     # -- the two verbs -------------------------------------------------------
 
     def exec(self, command, timeout=None):
-        """Run one shell command. `boltz exec <id> <cmd…>`."""
+        """Run one shell command. `boltz sandbox exec <id> <cmd…>`."""
         body = {"command": command}
         if timeout:
             body["timeoutS"] = int(timeout)
@@ -371,7 +379,7 @@ class Sandbox:
         )
 
     def terminal(self, script=None, timeout=60.0, **kw):
-        """A real shell. `boltz connect <id>`.
+        """A real shell. `boltz sandbox connect <id>`.
 
         With no arguments it hands over your keyboard until you exit. With a
         ``script`` it runs that instead and returns the transcript — the same
@@ -386,7 +394,7 @@ class Sandbox:
     # -- files ---------------------------------------------------------------
 
     def push(self, local, remote="/workspace", timeout=300.0):
-        """Copy a local file or directory into the sandbox. `boltz cp <src> <id>:<dst>`.
+        """Copy a local file or directory into the sandbox. `boltz sandbox cp <src> <id>:<dst>`.
 
         Uploading ``./src`` lands it as ``<remote>/src``, the way scp does.
         """
@@ -395,7 +403,7 @@ class Sandbox:
         return _files.push(self._client, self.id, local, remote, timeout=timeout)
 
     def pull(self, remote, local=".", timeout=300.0):
-        """Copy a path out of the sandbox. `boltz cp <id>:<src> <dst>`."""
+        """Copy a path out of the sandbox. `boltz sandbox cp <id>:<src> <dst>`."""
         from . import _files
 
         return _files.pull(self._client, self.id, remote, local, timeout=timeout)
@@ -424,7 +432,7 @@ class Sandbox:
         return self
 
     def fork(self, name=None, timeout=600.0):
-        """A new sandbox that starts as a copy of this one. `boltz fork <id>`.
+        """A new sandbox that starts as a copy of this one. `boltz sandbox fork <id>`.
 
         Files under /workspace are copied; running processes and packages
         installed outside /workspace are not. This sandbox keeps running, held
@@ -437,7 +445,7 @@ class Sandbox:
         return Sandbox._attach(wire, self._client)
 
     def delete(self):
-        """Destroy it. `boltz rm <id>`."""
+        """Destroy it. `boltz sandbox rm <id>`."""
         self._client._delete(f"/api/sandboxes/{self.id}")
         return True
 
@@ -491,7 +499,12 @@ class Sandbox:
         return False
 
     def __repr__(self):
-        return f"<Sandbox {self.id} {self.status} {self.environment}/{self.machine}>"
+        return f"<Sandbox {self.id} {self.status} {self.image}/{self.machine}>"
+
+    @property
+    def environment(self):
+        """The first name of ``image``."""
+        return self.image
 
     def _fill(self, d):
         d = d or {}
@@ -499,7 +512,7 @@ class Sandbox:
         self.name = d.get("name") or ""
         self.status = d.get("status") or ""
         self.machine = d.get("machine") or ""
-        self.environment = d.get("environment") or ""
+        self.image = d.get("environment") or ""
         self.vcpus = int(d.get("vcpus") or 0)
         self.memory_mb = int(d.get("memoryMb") or 0)
         self.disk_gb = int(d.get("diskGb") or 0)
@@ -561,7 +574,7 @@ class Client:
         supersede_key=None,
         wait=True,
     ):
-        """Run one piece of code on the exec plane. `boltz run`.
+        """Run one piece of code on the exec plane. `boltz exec`.
 
         Either the code itself or a path to read it from, and always the
         language — an id (100) or a code ("python")::
@@ -651,7 +664,7 @@ class Client:
         return ids[language]
 
     def languages(self):
-        """The language codes execution accepts. `boltz languages`."""
+        """The language codes execution accepts. `boltz exec languages`."""
         return [
             Language(
                 int(l.get("id") or 0),
@@ -668,24 +681,28 @@ class Client:
         return Sandbox.create(client=self, **kw)
 
     def sandbox(self, id):
-        """One sandbox by id, as it is now. `boltz status <id>`."""
+        """One sandbox by id, as it is now. `boltz sandbox status <id>`."""
         return Sandbox._attach(self._get(f"/api/sandboxes/{id}"), self)
 
     def sandboxes(self):
-        """Every sandbox this key can see. `boltz ls`."""
+        """Every sandbox this key can see. `boltz sandbox ls`."""
         body = self._get("/api/sandboxes")
         return [Sandbox._attach(s, self) for s in (body or {}).get("sandboxes") or []]
 
-    def environments(self):
-        """What a sandbox can ship with. `boltz environments`."""
+    def images(self):
+        """What a sandbox can start with. `boltz sandbox images`."""
         body = self._get("/api/environments")
         return [
-            Environment(e.get("name") or "", bool(e.get("default")))
+            Image(e.get("name") or "", bool(e.get("default")))
             for e in (body or {}).get("environments") or []
         ]
 
+    def environments(self):
+        """The first name of :meth:`images`."""
+        return self.images()
+
     def machines(self):
-        """Machines and prices. `boltz machines`."""
+        """Machines and prices. `boltz sandbox machines`."""
         body = self._get("/api/machines")
         return [
             Machine(

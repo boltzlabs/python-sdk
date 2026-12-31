@@ -15,7 +15,7 @@ uv add git+https://github.com/boltzlabs/python-sdk.git
 ```python
 from boltzlabs import Sandbox
 
-sandbox = Sandbox.create(environment="python")
+sandbox = Sandbox.create(image="python")
 
 print(sandbox.exec("python -c 'print(sum(range(101)))'"))   # → 5050
 print(sandbox.exec("pip install requests"))
@@ -84,12 +84,12 @@ only what you are changing and the call says what each value means:
 
 ```python
 sandbox = Sandbox.create()                          # small / base
-sandbox = Sandbox.create(environment="python")      # what it ships with
-sandbox = Sandbox.create(machine="medium", environment="node", name="builder")
+sandbox = Sandbox.create(image="python")            # what it starts with
+sandbox = Sandbox.create(machine="medium", image="node", name="builder")
 
 Sandbox.create(
     machine="small",       # small | medium | large
-    environment="base",    # runtime or coding-agent image
+    image="base",          # runtime or coding-agent image
     name=None,             # defaults to the id the platform assigns
     internet=False,
     idle_timeout=None,     # seconds; None leaves the platform default
@@ -172,15 +172,15 @@ The rest, when you need it:
 import boltzlabs
 
 boltzlabs.me()            # who your key belongs to      (boltz auth status)
-boltzlabs.sandboxes()     # everything you have running  (boltz ls)
-boltzlabs.sandbox(id)     # one of them, by id           (boltz status <id>)
-boltzlabs.environments()  # runtime and coding-agent images  (boltz environments)
-boltzlabs.machines()      # machines and prices          (boltz machines)
-boltzlabs.languages()     # language codes for execute   (boltz languages)
+boltzlabs.sandboxes()     # everything you have running  (boltz sandbox ls)
+boltzlabs.sandbox(id)     # one of them, by id           (boltz sandbox status <id>)
+boltzlabs.images()        # runtime and coding-agent images  (boltz sandbox images)
+boltzlabs.machines()      # machines and prices          (boltz sandbox machines)
+boltzlabs.languages()     # language codes for execute   (boltz exec languages)
 
 sandbox.url(8080)           # public URL for a port inside the sandbox
 sandbox.metrics()           # recorded cpu/memory samples
-sandbox.delete()            # destroy it                    (boltz rm)
+sandbox.delete()            # destroy it                    (boltz sandbox rm)
 ```
 
 `Client` is underneath all of it and you rarely need to name it — reach for it
@@ -189,7 +189,7 @@ to hold two keys in one process, or for API-key management (`av.keys()`,
 
 ### Terminal
 
-`sandbox.terminal()` is `boltz connect`: a real PTY over a WebSocket, with the
+`sandbox.terminal()` is `boltz sandbox connect`: a real PTY over a WebSocket, with the
 remote shell owning echo, arrow keys, tab completion and ^C. Your terminal goes
 into raw mode and is restored on every exit path, including an exception — a
 missed restore leaves a shell that looks broken.
